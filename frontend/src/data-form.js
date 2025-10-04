@@ -7,16 +7,19 @@ import {
 import axios from 'axios';
 
 const endpointMapping = {
-    'Notion': 'notion',
-    'Airtable': 'airtable',
+    'notion': 'notion',
+    'airtable': 'airtable',
+    'hubspot': 'hubspot',
 };
 
 export const DataForm = ({ integrationType, credentials }) => {
+    console.log("[DataForm] Props → integrationType:", integrationType, "credentials:", credentials);
     const [loadedData, setLoadedData] = useState(null);
-    const endpoint = endpointMapping[integrationType];
+    const endpoint = endpointMapping[integrationType?.toLowerCase()];
 
     const handleLoad = async () => {
         try {
+            console.log("[DataForm] Sending request to:", `http://localhost:8000/integrations/${integrationType}/load`, "with credentials:", credentials);
             const formData = new FormData();
             formData.append('credentials', JSON.stringify(credentials));
             const response = await axios.post(`http://localhost:8000/integrations/${endpoint}/load`, formData);

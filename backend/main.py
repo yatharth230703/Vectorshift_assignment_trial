@@ -1,19 +1,25 @@
 from fastapi import FastAPI, Form, Request
 from fastapi.middleware.cors import CORSMiddleware
+import logging
 
+import json
+from fastapi import HTTPException
 # Load environment variables before importing modules that read them at import time
 from dotenv import load_dotenv
 load_dotenv()
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
 
 from integrations.airtable import authorize_airtable, get_items_airtable, oauth2callback_airtable, get_airtable_credentials
 from integrations.notion import authorize_notion, get_items_notion, oauth2callback_notion, get_notion_credentials
 from integrations.hubspot import authorize_hubspot, get_hubspot_credentials, get_items_hubspot, oauth2callback_hubspot
 
 app = FastAPI()
-
 origins = [
     "http://localhost:3000",  # React app address
 ]
+print("[Server] CORS configured for:", origins[0])
 
 app.add_middleware(
     CORSMiddleware,
@@ -66,16 +72,45 @@ async def get_notion_items(credentials: str = Form(...)):
 # HubSpot
 @app.post('/integrations/hubspot/authorize')
 async def authorize_hubspot_integration(user_id: str = Form(...), org_id: str = Form(...)):
+    logging.info(f"[HubSpot] /authorize route called - user_id: {user_id}, org_id: {org_id}")
     return await authorize_hubspot(user_id, org_id)
 
 @app.get('/integrations/hubspot/oauth2callback')
 async def oauth2callback_hubspot_integration(request: Request):
+    query_params = dict(request.query_params)
+    logging.info(f"[HubSpot] /oauth2callback route called - query_params: {query_params}")
     return await oauth2callback_hubspot(request)
 
 @app.post('/integrations/hubspot/credentials')
 async def get_hubspot_credentials_integration(user_id: str = Form(...), org_id: str = Form(...)):
-    return await get_hubspot_credentials(user_id, org_id)
+    logging.info(f"[HubSpot] /credentials route called - user_id: {user_id}, org_id: {org_id}")
+    credentials = await get_hubspot_credentials(user_id, org_id)
+    logging.info(f"[HubSpot] /credentials - Retrieved credentials: {credentials}")
+    return credentials
 
-@app.post('/integrations/hubspot/get_hubspot_items')
-async def load_slack_data_integration(credentials: str = Form(...)):
-    return await get_items_hubspot(credentials)
+# @app.post('/integrations/hubspot/get_hubspot_items')
+# async def load_slack_data_integration(credentials: str = Form(...)):
+#     return await get_items_hubspot(credentials)
+
+
+@app.post('/integrations/hubspot/load')
+async def get_hubspot_items_integration(credentials: str = Form(...)):
+    logging.info(f"[HubSpot] /load route called - raw credentials length: {len(credentials)}")
+
+    # Parse credentials from JSON string
+    try:
+        creds = json.loads(credentials)
+        logging.info(f"[HubSpot] Parsed credentials successfully with keys: {list(creds.keys())}")
+    except Exception as e:
+        logging.error(f"[HubSpot] Failed to parse credentials JSON: {e}")
+        raise HTTPException(status_code=400, detail="Invalid credentials format")
+
+    # Call HubSpot API with parsed credentials
+    try:
+        items = await get_items_hubspot(creds)
+        logging.info(f"[HubSpot] /load - Returned {len(items)} items")
+        return items
+    except Exception as e:
+        logging.error(f"[HubSpot] Error fetching HubSpot items: {e}")
+        raise HTTPException(status_code=500, detail="HubSpot data retrieval failed")
+

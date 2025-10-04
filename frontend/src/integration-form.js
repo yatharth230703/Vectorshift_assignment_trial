@@ -6,11 +6,14 @@ import {
 } from '@mui/material';
 import { AirtableIntegration } from './integrations/airtable';
 import { NotionIntegration } from './integrations/notion';
+import { HubspotIntegration } from './integrations/hubspot';
+
 import { DataForm } from './data-form';
 
 const integrationMapping = {
-    'Notion': NotionIntegration,
-    'Airtable': AirtableIntegration,
+    'notion': NotionIntegration,
+    'airtable': AirtableIntegration,
+    'hubspot': HubspotIntegration,
 };
 
 export const IntegrationForm = () => {
@@ -19,6 +22,10 @@ export const IntegrationForm = () => {
     const [org, setOrg] = useState('TestOrg');
     const [currType, setCurrType] = useState(null);
     const CurrIntegration = integrationMapping[currType];
+
+    console.log("[IntegrationForm] integrationParams:", integrationParams);
+    console.log("[IntegrationForm] currType:", currType);
+    console.log("[IntegrationForm] user:", user, "org:", org);
 
   return (
     <Box display='flex' justifyContent='center' alignItems='center' flexDirection='column' sx={{ width: '100%' }}>
@@ -40,7 +47,10 @@ export const IntegrationForm = () => {
             options={Object.keys(integrationMapping)}
             sx={{ width: 300, mt: 2 }}
             renderInput={(params) => <TextField {...params} label="Integration Type" />}
-            onChange={(e, value) => setCurrType(value)}
+            onChange={(e, value) => {
+                console.log('[IntegrationForm] Integration type selected:', value);
+                setCurrType(value);
+            }}
         />
         </Box>
         {currType && 
