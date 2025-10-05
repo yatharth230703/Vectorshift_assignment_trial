@@ -3,6 +3,7 @@
 import json
 import secrets
 import urllib.parse
+import base64
 import os
 import requests
 import httpx
@@ -37,9 +38,11 @@ async def authorize_hubspot(user_id, org_id):
         "org_id": org_id,
     }
     state_json = json.dumps(state_data)
+    print(f"[HubSpot] Generated state JSON: {state_json}")
     await add_key_value_redis(f"hubspot_state:{org_id}:{user_id}", state_json, expire=600)
 
-    encoded_state = urllib.parse.quote(state_json, safe="")
+    encoded_state = base64.urlsafe_b64encode(state_json.encode('utf-8')).decode('utf-8')
+    print(f"[HubSpot] Encoded state: {encoded_state}")
     encoded_redirect = urllib.parse.quote(REDIRECT_URI, safe="")
 
     auth_url = (
@@ -63,8 +66,23 @@ async def oauth2callback_hubspot(request: Request):
     state = request.query_params.get("state")
 
     try:
-        state_data = json.loads(urllib.parse.unquote(state))
+        # Debug: Print the raw state parameter
+        print(f"[HubSpot] Raw state parameter: {state}")
+        
+        if not state:
+            raise HTTPException(status_code=400, detail="Missing state parameter")
+            
+        # Use base64 decoding like Airtable
+        state_data = json.loads(base64.urlsafe_b64decode(state).decode('utf-8'))
+        print(f"[HubSpot] Decoded state data: {state_data}")
+        
+    except json.JSONDecodeError as e:
+        print(f"[HubSpot] JSON parsing error: {e}")
+        print(f"[HubSpot] Raw state: {repr(state)}")
+        raise HTTPException(status_code=400, detail=f"Invalid state JSON: {e}")
     except Exception as e:
+        print(f"[HubSpot] State parsing error: {e}")
+        print(f"[HubSpot] Raw state: {repr(state)}")
         raise HTTPException(status_code=400, detail=f"Invalid state: {e}")
 
     user_id = state_data.get("user_id")
